@@ -1,0 +1,1321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Stickman Math Adventure</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Bangers&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --green: #39e75f;
+    --green-dark: #28a745;
+    --red: #ff3b3b;
+    --red-glow: #ff6b6b;
+    --purple: #b44dff;
+    --purple-glow: #d68fff;
+    --blue: #3baaff;
+    --blue-glow: #7eccff;
+    --dark-gray: #3a3a3a;
+    --platform: #4a4a4a;
+    --bg-dark: #1a1a2e;
+    --bg-mid: #16213e;
+    --gold: #ffd700;
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: var(--bg-dark);
+    font-family: 'Fredoka', sans-serif;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  #gameWrapper {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+  }
+
+  /* HUD */
+  #hud {
+    position: fixed; top: 0; left: 0; right: 0;
+    height: 54px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 20px;
+    background: linear-gradient(180deg, rgba(0,0,0,0.7) 0%, transparent 100%);
+    z-index: 100;
+    color: #fff;
+    font-size: 18px;
+    font-weight: 600;
+    pointer-events: none;
+  }
+  #hud .hud-item { display: flex; align-items: center; gap: 8px; }
+  #hud .hud-icon { font-size: 22px; }
+  #hud .hud-label { opacity: 0.7; font-size: 14px; }
+
+  /* Canvas */
+  canvas {
+    display: block;
+    background: var(--bg-dark);
+    image-rendering: pixelated;
+  }
+
+  /* Screens overlay */
+  .screen-overlay {
+    position: fixed; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    z-index: 200;
+    background: rgba(10, 10, 30, 0.92);
+    backdrop-filter: blur(8px);
+    transition: opacity 0.4s;
+  }
+  .screen-overlay.hidden { display: none; opacity: 0; }
+
+  .screen-title {
+    font-family: 'Bangers', cursive;
+    font-size: clamp(42px, 8vw, 80px);
+    color: var(--green);
+    text-shadow: 0 0 30px rgba(57,231,95,0.5), 3px 3px 0 #1a1a2e;
+    letter-spacing: 3px;
+    margin-bottom: 10px;
+  }
+  .screen-subtitle {
+    font-size: clamp(16px, 3vw, 24px);
+    color: #ccc;
+    margin-bottom: 30px;
+    text-align: center;
+    padding: 0 20px;
+  }
+
+  .btn {
+    font-family: 'Fredoka', sans-serif;
+    font-size: 22px; font-weight: 700;
+    padding: 14px 48px;
+    border: none; border-radius: 50px;
+    cursor: pointer;
+    color: #fff;
+    background: linear-gradient(135deg, var(--green) 0%, var(--green-dark) 100%);
+    box-shadow: 0 6px 20px rgba(57,231,95,0.4), 0 2px 0 #1e7a30;
+    transition: transform 0.15s, box-shadow 0.15s;
+    pointer-events: all;
+  }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(57,231,95,0.5); }
+  .btn:active { transform: translateY(1px); box-shadow: 0 2px 8px rgba(57,231,95,0.3); }
+
+  /* Math popup */
+  #mathOverlay {
+    position: fixed; inset: 0;
+    display: none; flex-direction: column;
+    align-items: center; justify-content: center;
+    z-index: 300;
+    background: rgba(10,10,30,0.95);
+  }
+  #mathOverlay.active { display: flex; }
+  .math-question {
+    font-family: 'Bangers', cursive;
+    font-size: clamp(36px, 7vw, 64px);
+    color: #fff;
+    margin-bottom: 24px;
+    text-shadow: 0 0 20px rgba(59,170,255,0.5);
+  }
+  /* Multiple-choice answer buttons */
+  .math-choices {
+    display: flex; gap: 20px; flex-wrap: wrap; justify-content: center;
+    margin-top: 10px;
+  }
+  .math-choice-btn {
+    font-family: 'Bangers', cursive;
+    font-size: 48px;
+    min-width: 130px; padding: 18px 32px;
+    border: 4px solid var(--blue);
+    border-radius: 20px;
+    background: rgba(59,170,255,0.12);
+    color: #fff;
+    cursor: pointer;
+    transition: transform 0.15s, background 0.15s, border-color 0.15s;
+    box-shadow: 0 4px 16px rgba(59,170,255,0.2);
+  }
+  .math-choice-btn:hover {
+    background: rgba(59,170,255,0.35);
+    transform: scale(1.1);
+    border-color: var(--blue-glow);
+  }
+  .math-choice-btn:active { transform: scale(0.97); }
+  .math-choice-btn.correct {
+    border-color: var(--green); background: rgba(57,231,95,0.3);
+    animation: correctPop 0.4s ease;
+  }
+  .math-choice-btn.wrong {
+    border-color: var(--red); background: rgba(255,59,59,0.25);
+    animation: wrongShake 0.35s ease;
+  }
+  @keyframes correctPop {
+    0% { transform: scale(1); } 50% { transform: scale(1.2); } 100% { transform: scale(1.1); }
+  }
+  @keyframes wrongShake {
+    0%,100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); }
+  }
+  .math-feedback {
+    margin-top: 16px;
+    font-size: 22px;
+    min-height: 30px;
+    color: var(--red);
+  }
+  .math-hint {
+    margin-top: 12px;
+    font-size: 16px;
+    color: rgba(255,255,255,0.5);
+  }
+
+  /* Congrats screen */
+  #congratsScreen .screen-title {
+    font-size: clamp(48px, 9vw, 90px);
+    background: linear-gradient(135deg, var(--gold), #ffaa00, var(--gold));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: none;
+    animation: congratsPulse 1.5s ease-in-out infinite;
+  }
+  @keyframes congratsPulse {
+    0%, 100% { transform: scale(1); filter: brightness(1); }
+    50% { transform: scale(1.06); filter: brightness(1.2); }
+  }
+  .congrats-stars {
+    font-size: 48px;
+    margin: 16px 0;
+    animation: starSpin 3s linear infinite;
+  }
+  @keyframes starSpin {
+    0% { transform: rotate(0deg) scale(1); }
+    25% { transform: rotate(5deg) scale(1.1); }
+    50% { transform: rotate(0deg) scale(1); }
+    75% { transform: rotate(-5deg) scale(1.1); }
+    100% { transform: rotate(0deg) scale(1); }
+  }
+  .congrats-time {
+    font-size: 22px;
+    color: var(--blue-glow);
+    margin-bottom: 24px;
+  }
+
+  /* ── Touch controls — Minecraft Bedrock iPad style ── */
+  #touchControls {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    height: 180px;
+    display: none;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding: 0 28px 24px;
+    z-index: 150;
+    pointer-events: none;                    /* let game canvas receive non-button taps */
+    background: linear-gradient(transparent, rgba(0,0,0,0.45));
+  }
+  #touchControls.active { display: flex; }
+
+  /* Left cluster — ◀  ▶ */
+  .touch-move-zone {
+    display: flex; gap: 12px; align-items: flex-end;
+    pointer-events: all;
+  }
+  .touch-dir-btn {
+    width: 76px; height: 76px;
+    border-radius: 20px;
+    background: rgba(255,255,255,0.12);
+    border: 2.5px solid rgba(255,255,255,0.30);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 32px; color: rgba(255,255,255,0.85);
+    -webkit-tap-highlight-color: transparent;
+    user-select: none; touch-action: none;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.35);
+    transition: background 0.08s, border-color 0.08s;
+  }
+  .touch-dir-btn.pressed {
+    background: rgba(255,255,255,0.30);
+    border-color: var(--green);
+    color: #fff;
+  }
+
+  /* Right cluster — JUMP */
+  .touch-action-zone {
+    display: flex; align-items: flex-end;
+    pointer-events: all;
+  }
+  .touch-jump-btn {
+    width: 92px; height: 92px;
+    border-radius: 50%;
+    background: rgba(57,231,95,0.18);
+    border: 3.5px solid var(--green);
+    font-family: 'Fredoka', sans-serif;
+    font-size: 18px; font-weight: 700; letter-spacing: 0.5px;
+    color: var(--green);
+    display: flex; align-items: center; justify-content: center;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none; touch-action: none;
+    box-shadow: 0 0 20px rgba(57,231,95,0.22), 0 3px 10px rgba(0,0,0,0.35);
+    transition: background 0.08s, box-shadow 0.08s;
+  }
+  .touch-jump-btn.pressed {
+    background: rgba(57,231,95,0.46);
+    box-shadow: 0 0 36px rgba(57,231,95,0.6), 0 3px 10px rgba(0,0,0,0.35);
+  }
+
+  /* Level transition */
+  #levelTransition {
+    position: fixed; inset: 0;
+    display: none; align-items: center; justify-content: center;
+    z-index: 250;
+    background: rgba(10,10,30,0.95);
+  }
+  #levelTransition.active { display: flex; }
+  .level-announce {
+    font-family: 'Bangers', cursive;
+    font-size: clamp(40px, 8vw, 72px);
+    color: var(--green);
+    text-shadow: 0 0 40px rgba(57,231,95,0.6);
+    animation: levelPop 0.6s ease-out;
+  }
+  @keyframes levelPop {
+    0% { transform: scale(0.3); opacity: 0; }
+    60% { transform: scale(1.15); opacity: 1; }
+    100% { transform: scale(1); }
+  }
+
+  /* Particles container */
+  #particles {
+    position: fixed; inset: 0;
+    pointer-events: none;
+    z-index: 50;
+  }
+</style>
+</head>
+<body>
+<div id="gameWrapper">
+
+  <!-- HUD -->
+  <div id="hud" style="display:none;">
+    <div class="hud-item"><span class="hud-icon">🏃</span><span>Level <span id="hudLevel">1</span> / 5</span></div>
+    <div class="hud-item"><span class="hud-icon">💎</span><span><span id="hudCollected">0</span> / <span id="hudTotal">0</span></span></div>
+    <div class="hud-item"><span class="hud-icon">⏱️</span><span id="hudTimer">00:00</span></div>
+  </div>
+
+  <!-- Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Start Screen -->
+  <div id="startScreen" class="screen-overlay">
+    <div class="screen-title">Stickman Math</div>
+    <div class="screen-subtitle">Collect all blue gems, dodge the red hazards,<br>and solve math puzzles to advance!</div>
+    <button class="btn" id="startBtn">PLAY!</button>
+    <div style="margin-top:16px; font-size:14px; color:rgba(255,255,255,0.4);">Arrow keys to move · Space to jump · Press Space up to 3 times in the air!</div>
+  </div>
+
+  <!-- Math Overlay -->
+  <div id="mathOverlay">
+    <div class="math-question" id="mathQuestion">12 + 34 = ?</div>
+    <div class="math-choices" id="mathChoices">
+      <!-- filled dynamically -->
+    </div>
+    <div class="math-feedback" id="mathFeedback"></div>
+    <div class="math-hint" id="mathHint">Pick the correct answer!</div>
+  </div>
+
+  <!-- Level Transition -->
+  <div id="levelTransition">
+    <div class="level-announce" id="levelAnnounceText">Level 2</div>
+  </div>
+
+  <!-- Congrats Screen -->
+  <div id="congratsScreen" class="screen-overlay hidden">
+    <div class="congrats-stars">⭐🌟⭐🌟⭐</div>
+    <div class="screen-title">YOU DID IT!</div>
+    <div class="screen-subtitle">Amazing job, Math Champion!</div>
+    <div class="congrats-time" id="congratsTime">Total time: 00:00</div>
+    <button class="btn" id="replayBtn">PLAY AGAIN!</button>
+  </div>
+
+  <!-- Touch Controls — always visible on touch / iPad / mobile -->
+  <div id="touchControls">
+    <!-- Left: move left / right -->
+    <div class="touch-move-zone">
+      <button class="touch-dir-btn" id="touchLeft">◀</button>
+      <button class="touch-dir-btn" id="touchRight">▶</button>
+    </div>
+    <!-- Right: jump (tap up to 3× in the air!) -->
+    <div class="touch-action-zone">
+      <button class="touch-jump-btn" id="touchJump">JUMP</button>
+    </div>
+  </div>
+
+</div>
+
+<div id="particles"></div>
+
+<script>
+// ============================================================
+// STICKMAN MATH ADVENTURE – Complete Game
+// ============================================================
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// ---------- Responsive sizing ----------
+let SCALE = 1;
+let GAME_W = 960;
+let GAME_H = 540;
+
+function resizeCanvas() {
+  const dpr = window.devicePixelRatio || 1;
+  const maxW = window.innerWidth;
+  const maxH = window.innerHeight;
+  const aspect = GAME_W / GAME_H;
+  let w, h;
+  if (maxW / maxH > aspect) {
+    h = maxH; w = h * aspect;
+  } else {
+    w = maxW; h = w / aspect;
+  }
+  SCALE = w / GAME_W;
+  canvas.width = GAME_W * dpr;
+  canvas.height = GAME_H * dpr;
+  canvas.style.width = w + 'px';
+  canvas.style.height = h + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// ---------- Input ----------
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+// ── Touch controls ──
+// Show immediately on any device that has a touch screen
+const _tc = document.getElementById('touchControls');
+if (navigator.maxTouchPoints > 0 || 'ontouchstart' in window) {
+  _tc.classList.add('active');
+}
+// Also catch hybrid / pointer devices on first touch
+window.addEventListener('touchstart', () => _tc.classList.add('active'), { once: true });
+
+// Helper: wire up a button so it sets/clears a key code and shows pressed state.
+// Each button handles its OWN touch independently → multi-touch (hold ◀ + tap JUMP) works.
+function bindTouchBtn(id, code) {
+  const btn = document.getElementById(id);
+  btn.addEventListener('touchstart', e => {
+    e.preventDefault();
+    keys[code] = true;
+    btn.classList.add('pressed');
+  }, { passive: false });
+  btn.addEventListener('touchend', e => {
+    e.preventDefault();
+    keys[code] = false;
+    btn.classList.remove('pressed');
+  }, { passive: false });
+  // Safety: clear if finger slides off the button
+  btn.addEventListener('touchcancel', () => {
+    keys[code] = false;
+    btn.classList.remove('pressed');
+  });
+}
+
+bindTouchBtn('touchLeft',  'ArrowLeft');
+bindTouchBtn('touchRight', 'ArrowRight');
+bindTouchBtn('touchJump',  'Space');
+
+// ---------- Game State ----------
+let gameState = 'start'; // start, playing, math, transition, congrats
+let currentLevel = 0;
+let timerStart = 0;
+let timerElapsed = 0;
+let timerPaused = false;
+let timerPauseStart = 0;
+let totalPausedTime = 0;
+let cameraX = 0;
+
+// ---------- Player (Alan Becker-style stickman) ----------
+const player = {
+  x: 60, y: 0,
+  vx: 0, vy: 0,
+  w: 30, h: 50,
+  onGround: false,
+  facing: 1, // 1 right, -1 left
+  walkFrame: 0,
+  walkTimer: 0,
+  alive: true,
+  respawnX: 60, respawnY: 0,
+  extraJumpsLeft: 2,
+};
+
+const GRAVITY = 0.6;
+const JUMP_FORCE = -13;
+const MOVE_SPEED = 4;
+const FRICTION = 0.8;
+
+// ---------- Level Data ----------
+// Platforms: { x, y, w, h }
+// Collectibles (blue): { x, y, collected }
+// Hazards (red): { x, y, w, h, type } – type: 'spike','fire','saw'
+// Movables (purple): { x, y, w, h, type } – type: 'block','spring'
+// floatingNumbers: { x, y, value, size } – big numbers in the sky
+
+function generateMathNumbers(level) {
+  let nums = [];
+  let count, op;
+  switch (level) {
+    case 0: count = 2; op = '+'; break;
+    case 1: count = 2; op = '-'; break;
+    case 2: count = 3; op = '+'; break;
+    case 3: count = 4; op = '+'; break;
+    case 4: count = 5; op = '+'; break;
+  }
+
+  if (op === '+') {
+    // Generate numbers whose sum < 99
+    let remaining = Math.floor(Math.random() * 70) + 15; // sum between 15 and 84
+    for (let i = 0; i < count - 1; i++) {
+      let maxVal = remaining - (count - 1 - i); // leave at least 1 for each remaining
+      let n = Math.floor(Math.random() * Math.min(maxVal, 40)) + 1;
+      nums.push(n);
+      remaining -= n;
+    }
+    nums.push(remaining);
+    // Shuffle
+    nums.sort(() => Math.random() - 0.5);
+  } else {
+    // Subtraction: a - b = positive, both two-digit friendly
+    let a = Math.floor(Math.random() * 60) + 30; // 30-89
+    let b = Math.floor(Math.random() * (a - 10)) + 5; // result at least 5
+    nums = [a, b];
+  }
+  return { nums, op };
+}
+
+function placementClear(rect, platforms) {
+  for (const p of platforms) {
+    if (rectsOverlap(rect, p)) return false;
+  }
+  return true;
+}
+
+function buildLevel(levelIndex) {
+  const math = generateMathNumbers(levelIndex);
+  const W = 1600; // level width
+  let platforms = [];
+  let collectibles = [];
+  let hazards = [];
+  let movables = [];
+  let floatingNumbers = [];
+  let doorX = W - 80;
+
+  // Ground
+  platforms.push({ x: 0, y: GAME_H - 40, w: W, h: 40 });
+
+  // Floating number display in sky
+  const totalNums = math.nums.length;
+  const spacing = Math.min(200, (W - 200) / totalNums);
+  const startX = 150;
+  for (let i = 0; i < totalNums; i++) {
+    floatingNumbers.push({
+      x: startX + i * spacing,
+      y: 50 + Math.sin(i * 1.2) * 20,
+      value: math.nums[i],
+      size: 48,
+    });
+    // Add operator symbol between numbers
+    if (i < totalNums - 1) {
+      floatingNumbers.push({
+        x: startX + i * spacing + spacing / 2,
+        y: 60 + Math.sin(i * 1.2 + 0.6) * 15,
+        value: math.op,
+        size: 36,
+        isOp: true,
+      });
+    }
+  }
+  // Add = ? at end
+  floatingNumbers.push({
+    x: startX + (totalNums - 1) * spacing + spacing / 2 + 20,
+    y: 55,
+    value: '= ?',
+    size: 42,
+    isOp: true,
+  });
+
+  // Platform generation (varies by level)
+  // Rules:
+  //   • Max height capped at GAME_H-230 so triple-jump always reaches any gem.
+  //   • Two platforms that overlap horizontally must be ≥ 130 px apart vertically
+  //     so the player (h=50) always has room to stand, jump, and collect gems.
+  const MIN_VERT_GAP = 130; // px — must be > player.h (50) + gem clearance (30) + buffer
+  const platCount = 5 + levelIndex * 2;
+  for (let i = 0; i < platCount; i++) {
+    const px = 150 + i * (W - 300) / platCount + Math.random() * 60;
+    const pw = 90 + Math.random() * 100;
+    let py;
+    // Try up to 30 times to find a y with sufficient gap from nearby platforms
+    for (let attempt = 0; attempt < 30; attempt++) {
+      py = GAME_H - 120 - Math.random() * 110;
+      const tooClose = platforms.some(p => {
+        // horizontal overlap check (with a little margin on each side)
+        const hOverlap = px < p.x + p.w + 10 && px + pw > p.x - 10;
+        // vertical closeness check
+        const vClose = Math.abs(py - p.y) < MIN_VERT_GAP;
+        return hOverlap && vClose;
+      });
+      if (!tooClose) break;
+    }
+    platforms.push({ x: px, y: py, w: pw, h: 16 });
+  }
+
+  // Hazards (red) — generated FIRST so gems can avoid them
+  // Keep hazard count low: 1 on level 1, rising slowly to 3 on level 5
+  const hazardCount = 1 + Math.floor(levelIndex / 2); // 1,1,2,2,3
+  for (let i = 0; i < hazardCount; i++) {
+    let hx, hy, onGround;
+    // Retry placement so hazards don't hover directly above a platform
+    for (let attempt = 0; attempt < 25; attempt++) {
+      hx = 200 + Math.random() * (W - 400);
+      onGround = Math.random() > 0.4;
+      hy = onGround ? GAME_H - 40 - 20 : GAME_H - 150 - Math.random() * 100;
+      // For floating fire: make sure it isn't hovering over any platform
+      if (!onGround) {
+        const tooCloseToPlatform = platforms.slice(1).some(p =>
+          Math.abs((hx + 15) - (p.x + p.w / 2)) < (p.w / 2 + 40) && // same horizontal zone
+          hy < p.y && hy > p.y - 160                                   // hanging above it
+        );
+        if (!tooCloseToPlatform) break;
+      } else {
+        break; // ground spikes are fine anywhere
+      }
+    }
+    hazards.push({
+      x: hx, y: hy, w: 30, h: 20,
+      type: onGround ? 'spike' : 'fire',
+      animTimer: Math.random() * 100,
+    });
+  }
+
+  // Helper: distance from (gx,gy) to the nearest hazard center
+  const GEM_SAFE_DIST = 150; // generous gap so fire can't hover over a gem
+  function distToNearestHazard(gx, gy) {
+    let best = Infinity;
+    for (const h of hazards) {
+      const d = Math.hypot(gx - (h.x + h.w / 2), gy - (h.y + h.h / 2));
+      if (d < best) best = d;
+    }
+    return best;
+  }
+
+  // Helper: check that there is no platform sitting directly above (gx, gy)
+  // within OVERHEAD_CLEAR px — if there is, the player can't stand on the
+  // platform below and reach the gem without being crushed by the ceiling.
+  const OVERHEAD_CLEAR = 110; // must be > player.h (50) + gem bob height (10) + margin
+  function hasOverheadClearance(gx, gy) {
+    return !platforms.some(p =>
+      gx > p.x - 10 && gx < p.x + p.w + 10 && // same horizontal column
+      p.y < gy &&                                 // platform is above the gem
+      p.y > gy - OVERHEAD_CLEAR                  // but within crushing distance
+    );
+  }
+
+  // Collectibles (blue gems) on platforms — 3× the number of hazards
+  const gemCount = hazardCount * 3;
+  // Build a list of candidate spots (one per platform), keeping only spots
+  // that have both hazard clearance AND overhead clearance. Sort safest first.
+  const candidateSpots = [];
+  for (const plat of platforms.slice(1)) {
+    const gx = plat.x + plat.w / 2;
+    const gy = plat.y - 30;
+    if (!hasOverheadClearance(gx, gy)) continue; // skip if platform above is too close
+    candidateSpots.push({ gx, gy, dist: distToNearestHazard(gx, gy) });
+  }
+  candidateSpots.sort((a, b) => b.dist - a.dist); // safest first
+
+  for (let i = 0; i < gemCount; i++) {
+    // Prefer safest spots first; wrap around if more gems than platforms
+    const spot = candidateSpots[i % candidateSpots.length];
+    let gx = spot.gx + (Math.random() - 0.5) * 20;
+    const gy = spot.gy;
+    // If even the safest spot is unsafe, skip this gem rather than place it dangerously
+    if (spot.dist < GEM_SAFE_DIST && hazards.length > 0) continue;
+    collectibles.push({ x: gx, y: gy, collected: false, bobOffset: Math.random() * Math.PI * 2 });
+  }
+  // One gem near the door (ground level — always safe distance from door side)
+  const doorGemX = doorX - 60;
+  const doorGemY = GAME_H - 80;
+  if (distToNearestHazard(doorGemX, doorGemY) >= GEM_SAFE_DIST || hazards.length === 0) {
+    collectibles.push({ x: doorGemX, y: doorGemY, collected: false, bobOffset: Math.random() * Math.PI * 2 });
+  }
+
+  // Movable (purple) blocks/springs — placed on ground, never inside a platform
+  const movCount = 1 + Math.floor(levelIndex / 2);
+  for (let i = 0; i < movCount; i++) {
+    const mw = 32, mh = 28;
+    const mY = GAME_H - 40 - mh; // sit on ground surface
+    let mx = 300 + Math.random() * (W - 500);
+    for (let attempt = 0; attempt < 20; attempt++) {
+      // Expand the check rect a bit so we don't clip the edge of a platform pillar
+      if (placementClear({ x: mx - 8, y: mY - 4, w: mw + 16, h: mh + 8 }, platforms)) break;
+      mx = 300 + Math.random() * (W - 500);
+    }
+    movables.push({
+      x: mx, y: mY,
+      w: mw, h: mh,
+      type: Math.random() > 0.5 ? 'spring' : 'block',
+      vy: 0,
+    });
+  }
+
+  return {
+    math, platforms, collectibles, hazards, movables, floatingNumbers,
+    doorX, doorY: GAME_H - 40 - 50,
+    width: W,
+  };
+}
+
+let level = null;
+
+// ---------- UI refs ----------
+const hud = document.getElementById('hud');
+const hudLevel = document.getElementById('hudLevel');
+const hudCollected = document.getElementById('hudCollected');
+const hudTotal = document.getElementById('hudTotal');
+const hudTimer = document.getElementById('hudTimer');
+const startScreen = document.getElementById('startScreen');
+const mathOverlay = document.getElementById('mathOverlay');
+const mathQuestion = document.getElementById('mathQuestion');
+const mathChoices = document.getElementById('mathChoices');
+const mathFeedback = document.getElementById('mathFeedback');
+const mathHint = document.getElementById('mathHint');
+const levelTransition = document.getElementById('levelTransition');
+const levelAnnounceText = document.getElementById('levelAnnounceText');
+const congratsScreen = document.getElementById('congratsScreen');
+const congratsTime = document.getElementById('congratsTime');
+
+// ---------- Timer ----------
+function formatTime(ms) {
+  const s = Math.floor(ms / 1000);
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return String(m).padStart(2,'0') + ':' + String(sec).padStart(2,'0');
+}
+
+function getElapsed() {
+  if (timerPaused) return timerElapsed;
+  return Date.now() - timerStart - totalPausedTime;
+}
+
+// ---------- Start Game ----------
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('replayBtn').addEventListener('click', () => {
+  congratsScreen.classList.add('hidden');
+  startGame();
+});
+
+function startGame() {
+  startScreen.style.display = 'none';
+  hud.style.display = 'flex';
+  currentLevel = 0;
+  timerStart = Date.now();
+  totalPausedTime = 0;
+  timerPaused = false;
+  loadLevel(currentLevel);
+  gameState = 'playing';
+}
+
+function loadLevel(idx) {
+  level = buildLevel(idx);
+  player.x = 60;
+  player.y = GAME_H - 40 - player.h - 4;
+  player.vx = 0; player.vy = 0;
+  player.onGround = false;
+  player.alive = true;
+  player.respawnX = 60;
+  player.respawnY = player.y;
+  cameraX = 0;
+  hudLevel.textContent = idx + 1;
+  hudTotal.textContent = level.collectibles.length;
+  hudCollected.textContent = 0;
+}
+
+// ---------- Math challenge ----------
+let mathAnswer = 0;
+
+function showMathChallenge() {
+  gameState = 'math';
+  timerPaused = true;
+  timerElapsed = Date.now() - timerStart - totalPausedTime;
+  timerPauseStart = Date.now();
+
+  const m = level.math;
+  let questionStr = '';
+  if (m.op === '+') {
+    questionStr = m.nums.join(' + ') + ' = ?';
+    mathAnswer = m.nums.reduce((a, b) => a + b, 0);
+  } else {
+    questionStr = m.nums[0] + ' − ' + m.nums[1] + ' = ?';
+    mathAnswer = m.nums[0] - m.nums[1];
+  }
+  mathQuestion.textContent = questionStr;
+  mathFeedback.textContent = '';
+  mathHint.textContent = 'Pick the correct answer!';
+
+  // Generate 3 choices: correct + 2 unique wrong answers
+  const choices = [mathAnswer];
+  while (choices.length < 3) {
+    const offset = (Math.floor(Math.random() * 10) + 1) * (Math.random() > 0.5 ? 1 : -1);
+    const wrong = mathAnswer + offset;
+    if (!choices.includes(wrong) && wrong >= 0) choices.push(wrong);
+  }
+  // Shuffle
+  choices.sort(() => Math.random() - 0.5);
+
+  // Build buttons
+  mathChoices.innerHTML = '';
+  choices.forEach(val => {
+    const btn = document.createElement('button');
+    btn.className = 'math-choice-btn';
+    btn.textContent = val;
+    btn.addEventListener('click', () => selectMathAnswer(val, btn));
+    mathChoices.appendChild(btn);
+  });
+
+  mathOverlay.classList.add('active');
+}
+
+function selectMathAnswer(val, btn) {
+  // Disable all buttons while processing
+  mathChoices.querySelectorAll('.math-choice-btn').forEach(b => b.style.pointerEvents = 'none');
+
+  if (val === mathAnswer) {
+    btn.classList.add('correct');
+    mathFeedback.textContent = '✅ Correct! Great job!';
+    mathFeedback.style.color = 'var(--green)';
+    mathHint.textContent = '';
+    setTimeout(() => {
+      mathOverlay.classList.remove('active');
+      totalPausedTime += Date.now() - timerPauseStart;
+      timerPaused = false;
+      advanceLevel();
+    }, 1000);
+  } else {
+    btn.classList.add('wrong');
+    mathFeedback.textContent = '❌ Try again!';
+    mathFeedback.style.color = 'var(--red)';
+    setTimeout(() => {
+      btn.classList.remove('wrong');
+      mathChoices.querySelectorAll('.math-choice-btn').forEach(b => b.style.pointerEvents = '');
+    }, 500);
+  }
+}
+
+function advanceLevel() {
+  currentLevel++;
+  if (currentLevel >= 5) {
+    showCongrats();
+    return;
+  }
+  // Show level transition
+  gameState = 'transition';
+  levelAnnounceText.textContent = 'Level ' + (currentLevel + 1);
+  levelTransition.classList.add('active');
+  setTimeout(() => {
+    levelTransition.classList.remove('active');
+    loadLevel(currentLevel);
+    gameState = 'playing';
+  }, 1500);
+}
+
+function showCongrats() {
+  gameState = 'congrats';
+  hud.style.display = 'none';
+  const elapsed = timerPaused ? timerElapsed : Date.now() - timerStart - totalPausedTime;
+  congratsTime.textContent = 'Total time: ' + formatTime(elapsed);
+  congratsScreen.classList.remove('hidden');
+  spawnConfetti();
+}
+
+// ---------- Confetti ----------
+function spawnConfetti() {
+  const container = document.getElementById('particles');
+  container.innerHTML = '';
+  const colors = ['#ffd700','#ff3b3b','#39e75f','#3baaff','#b44dff','#ff8c00'];
+  for (let i = 0; i < 80; i++) {
+    const p = document.createElement('div');
+    p.style.cssText = `
+      position:absolute;
+      width:${6+Math.random()*8}px; height:${6+Math.random()*8}px;
+      background:${colors[Math.floor(Math.random()*colors.length)]};
+      border-radius:${Math.random()>0.5?'50%':'2px'};
+      left:${Math.random()*100}%;
+      top:-20px;
+      animation: confettiFall ${2+Math.random()*3}s ease-in forwards;
+      animation-delay:${Math.random()*1.5}s;
+      opacity:0.9;
+    `;
+    container.appendChild(p);
+  }
+  // Inject keyframes once
+  if (!document.getElementById('confettiCSS')) {
+    const style = document.createElement('style');
+    style.id = 'confettiCSS';
+    style.textContent = `
+      @keyframes confettiFall {
+        0% { transform: translateY(0) rotate(0deg); opacity:1; }
+        100% { transform: translateY(${window.innerHeight+40}px) rotate(${360+Math.random()*720}deg); opacity:0; }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+}
+
+// ---------- Collision ----------
+function rectsOverlap(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function circleRect(cx, cy, cr, rx, ry, rw, rh) {
+  const nx = Math.max(rx, Math.min(cx, rx + rw));
+  const ny = Math.max(ry, Math.min(cy, ry + rh));
+  return (cx - nx) ** 2 + (cy - ny) ** 2 < cr ** 2;
+}
+
+// ---------- Draw Stickman (Alan Becker style) ----------
+function drawStickman(x, y, facing, frame) {
+  const cx = x + player.w / 2;
+  const cy = y;
+  const headR = 9;
+  const bodyLen = 22;
+  const limbLen = 15;
+  const green = '#39e75f';
+  const greenDark = '#28a745';
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Glow
+  ctx.shadowColor = 'rgba(57,231,95,0.4)';
+  ctx.shadowBlur = 12;
+
+  ctx.strokeStyle = green;
+  ctx.fillStyle = green;
+  ctx.lineWidth = 3.5;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Head
+  ctx.beginPath();
+  ctx.arc(0, headR, headR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = greenDark;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.strokeStyle = green;
+  ctx.lineWidth = 3.5;
+
+  // Body
+  ctx.beginPath();
+  ctx.moveTo(0, headR * 2);
+  ctx.lineTo(0, headR * 2 + bodyLen);
+  ctx.stroke();
+
+  // Walking animation
+  const walk = Math.sin(frame * 0.3) * 0.5;
+  const armSwing = Math.sin(frame * 0.3) * 0.6;
+
+  // Arms
+  ctx.beginPath();
+  ctx.moveTo(0, headR * 2 + 4);
+  ctx.lineTo(facing * limbLen * Math.cos(0.4 + armSwing), headR * 2 + 4 + limbLen * Math.sin(0.8));
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(0, headR * 2 + 4);
+  ctx.lineTo(facing * limbLen * Math.cos(0.4 - armSwing), headR * 2 + 4 + limbLen * Math.sin(0.8));
+  ctx.stroke();
+
+  // Legs
+  const hipY = headR * 2 + bodyLen;
+  ctx.beginPath();
+  ctx.moveTo(0, hipY);
+  ctx.lineTo(limbLen * Math.sin(walk) * 0.8 * facing, hipY + limbLen);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(0, hipY);
+  ctx.lineTo(-limbLen * Math.sin(walk) * 0.8 * facing, hipY + limbLen);
+  ctx.stroke();
+
+  // Eyes (small white dots)
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(facing * 2.5, headR - 1, 1.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+// ---------- Draw objects ----------
+function drawGem(x, y, t) {
+  const bob = Math.sin(t * 0.05 + x * 0.01) * 4;
+  const cy = y + bob;
+  ctx.save();
+  ctx.shadowColor = 'rgba(59,170,255,0.6)';
+  ctx.shadowBlur = 14;
+  // Diamond shape
+  ctx.fillStyle = '#3baaff';
+  ctx.beginPath();
+  ctx.moveTo(x, cy - 10);
+  ctx.lineTo(x + 8, cy);
+  ctx.lineTo(x, cy + 10);
+  ctx.lineTo(x - 8, cy);
+  ctx.closePath();
+  ctx.fill();
+  // Highlight
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  ctx.beginPath();
+  ctx.moveTo(x, cy - 10);
+  ctx.lineTo(x + 4, cy - 2);
+  ctx.lineTo(x, cy);
+  ctx.lineTo(x - 4, cy - 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawHazard(h, t) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(255,59,59,0.5)';
+  ctx.shadowBlur = 10;
+  if (h.type === 'spike') {
+    ctx.fillStyle = '#ff3b3b';
+    // Triangle spikes
+    const count = Math.floor(h.w / 10);
+    for (let i = 0; i < count; i++) {
+      ctx.beginPath();
+      ctx.moveTo(h.x + i * 10, h.y + h.h);
+      ctx.lineTo(h.x + i * 10 + 5, h.y);
+      ctx.lineTo(h.x + i * 10 + 10, h.y + h.h);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else {
+    // Fire
+    const flicker = Math.sin(t * 0.15 + h.animTimer) * 3;
+    ctx.fillStyle = '#ff3b3b';
+    ctx.beginPath();
+    ctx.ellipse(h.x + h.w / 2, h.y + h.h / 2, h.w / 2, h.h / 2 + flicker, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ff8c00';
+    ctx.beginPath();
+    ctx.ellipse(h.x + h.w / 2, h.y + h.h / 2 + 2, h.w / 3, h.h / 3 + flicker * 0.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawMovable(m) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(180,77,255,0.5)';
+  ctx.shadowBlur = 10;
+  if (m.type === 'spring') {
+    ctx.fillStyle = '#b44dff';
+    // Spring base
+    ctx.fillRect(m.x, m.y + m.h - 8, m.w, 8);
+    // Coils
+    ctx.strokeStyle = '#d68fff';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const yy = m.y + m.h - 10 - i * 5;
+      ctx.moveTo(m.x + 4, yy);
+      ctx.lineTo(m.x + m.w - 4, yy - 3);
+    }
+    ctx.stroke();
+  } else {
+    // Block
+    ctx.fillStyle = '#b44dff';
+    ctx.fillRect(m.x, m.y, m.w, m.h);
+    ctx.strokeStyle = '#d68fff';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(m.x + 2, m.y + 2, m.w - 4, m.h - 4);
+    // Handle lines
+    ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+    ctx.beginPath();
+    ctx.moveTo(m.x + 8, m.y + m.h / 2);
+    ctx.lineTo(m.x + m.w - 8, m.y + m.h / 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawDoor(x, y) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(57,231,95,0.5)';
+  ctx.shadowBlur = 16;
+  // Door frame
+  ctx.fillStyle = '#555';
+  ctx.fillRect(x, y, 36, 50);
+  // Door inner
+  const allCollected = level.collectibles.every(c => c.collected);
+  ctx.fillStyle = allCollected ? '#39e75f' : '#666';
+  ctx.fillRect(x + 4, y + 4, 28, 42);
+  // Glow if open
+  if (allCollected) {
+    ctx.fillStyle = 'rgba(57,231,95,0.3)';
+    ctx.fillRect(x - 4, y - 4, 44, 58);
+  }
+  // Knob
+  ctx.fillStyle = '#ffd700';
+  ctx.beginPath();
+  ctx.arc(x + 28, y + 28, 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+// ---------- Floating numbers in sky ----------
+function drawFloatingNumbers(t) {
+  if (!level) return;
+  level.floatingNumbers.forEach(fn => {
+    const bob = Math.sin(t * 0.02 + fn.x * 0.005) * 6;
+    ctx.save();
+    ctx.font = `${fn.size}px Bangers, cursive`;
+    ctx.textAlign = 'center';
+    if (fn.isOp) {
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    } else {
+      ctx.fillStyle = 'rgba(59,170,255,0.5)';
+      ctx.shadowColor = 'rgba(59,170,255,0.3)';
+      ctx.shadowBlur = 20;
+    }
+    ctx.fillText(String(fn.value), fn.x - cameraX, fn.y + bob);
+    ctx.restore();
+  });
+}
+
+// ---------- Background ----------
+function drawBackground() {
+  // Gradient sky
+  const grad = ctx.createLinearGradient(0, 0, 0, GAME_H);
+  grad.addColorStop(0, '#0f0c29');
+  grad.addColorStop(0.5, '#1a1a2e');
+  grad.addColorStop(1, '#16213e');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, GAME_W, GAME_H);
+
+  // Stars
+  ctx.fillStyle = 'rgba(255,255,255,0.4)';
+  for (let i = 0; i < 40; i++) {
+    const sx = ((i * 137 + 50) % GAME_W);
+    const sy = ((i * 97 + 30) % (GAME_H * 0.6));
+    const sr = 0.5 + (i % 3) * 0.5;
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// ---------- Main update ----------
+let frameCount = 0;
+let prevJumpKey = false;
+
+function update() {
+  if (gameState !== 'playing') return;
+  if (!level) return;
+
+  frameCount++;
+
+  // Input
+  let moveX = 0;
+  if (keys['ArrowLeft'] || keys['KeyA']) { moveX = -1; player.facing = -1; }
+  if (keys['ArrowRight'] || keys['KeyD']) { moveX = 1; player.facing = 1; }
+
+  player.vx = moveX * MOVE_SPEED;
+
+  const jumpKey = keys['Space'] || keys['ArrowUp'] || keys['KeyW'];
+  const jumpJustPressed = jumpKey && !prevJumpKey;
+  if (jumpJustPressed) {
+    if (player.onGround) {
+      player.vy = JUMP_FORCE;
+      player.onGround = false;
+    } else if (player.extraJumpsLeft > 0) {
+      player.vy = JUMP_FORCE * 0.85; // slightly weaker double jump
+      player.extraJumpsLeft--;
+    }
+  }
+  prevJumpKey = jumpKey;
+
+  // Gravity
+  player.vy += GRAVITY;
+
+  // Move X
+  player.x += player.vx;
+  // Clamp to level
+  if (player.x < 0) player.x = 0;
+  if (player.x + player.w > level.width) player.x = level.width - player.w;
+
+  // Collide X with platforms
+  const pRect = { x: player.x, y: player.y, w: player.w, h: player.h };
+  for (const p of level.platforms) {
+    if (rectsOverlap(pRect, p)) {
+      if (player.vx > 0) player.x = p.x - player.w;
+      else if (player.vx < 0) player.x = p.x + p.w;
+    }
+  }
+
+  // Move Y
+  player.y += player.vy;
+  player.onGround = false;
+  const pRect2 = { x: player.x, y: player.y, w: player.w, h: player.h };
+  for (const p of level.platforms) {
+    if (rectsOverlap(pRect2, p)) {
+      if (player.vy > 0) {
+        player.y = p.y - player.h;
+        player.vy = 0;
+        player.onGround = true;
+        player.extraJumpsLeft = 2;
+      } else if (player.vy < 0) {
+        player.y = p.y + p.h;
+        player.vy = 0;
+      }
+    }
+  }
+
+  // Movable collision (push or spring)
+  for (const m of level.movables) {
+    const mRect = { x: m.x, y: m.y, w: m.w, h: m.h };
+    if (rectsOverlap({ x: player.x, y: player.y, w: player.w, h: player.h }, mRect)) {
+      if (m.type === 'spring' && player.vy >= 0) {
+        player.vy = JUMP_FORCE * 1.5;
+        player.onGround = false;
+      } else if (m.type === 'block') {
+        // Push block
+        if (player.vx > 0) m.x += 2;
+        else if (player.vx < 0) m.x -= 2;
+      }
+    }
+  }
+
+  // Collect gems
+  let collected = 0;
+  for (const c of level.collectibles) {
+    if (c.collected) { collected++; continue; }
+    const dist = Math.hypot((player.x + player.w / 2) - c.x, (player.y + player.h / 2) - c.y);
+    if (dist < 22) {
+      c.collected = true;
+      collected++;
+    }
+  }
+  hudCollected.textContent = collected;
+
+  // Hazard collision
+  for (const h of level.hazards) {
+    if (rectsOverlap({ x: player.x + 4, y: player.y + 4, w: player.w - 8, h: player.h - 8 }, h)) {
+      // Respawn
+      player.x = player.respawnX;
+      player.y = player.respawnY;
+      player.vx = 0;
+      player.vy = 0;
+      player.extraJumpsLeft = 2;
+    }
+  }
+
+  // Fall off screen
+  if (player.y > GAME_H + 50) {
+    player.x = player.respawnX;
+    player.y = player.respawnY;
+    player.vx = 0;
+    player.vy = 0;
+    player.extraJumpsLeft = 2;
+  }
+
+  // Door interaction
+  const allCollected = level.collectibles.every(c => c.collected);
+  if (allCollected) {
+    const doorRect = { x: level.doorX, y: level.doorY, w: 36, h: 50 };
+    if (rectsOverlap({ x: player.x, y: player.y, w: player.w, h: player.h }, doorRect)) {
+      showMathChallenge();
+    }
+  }
+
+  // Camera
+  const targetCamX = player.x - GAME_W / 3;
+  cameraX += (targetCamX - cameraX) * 0.1;
+  if (cameraX < 0) cameraX = 0;
+  if (cameraX > level.width - GAME_W) cameraX = level.width - GAME_W;
+
+  // Walk animation
+  if (Math.abs(player.vx) > 0.5) {
+    player.walkTimer++;
+  } else {
+    player.walkTimer = 0;
+  }
+}
+
+// ---------- Draw ----------
+function draw() {
+  ctx.clearRect(0, 0, GAME_W, GAME_H);
+  drawBackground();
+
+  if (!level || gameState === 'start' || gameState === 'congrats') return;
+
+  ctx.save();
+  ctx.translate(-cameraX, 0);
+
+  // Floating numbers
+  drawFloatingNumbers(frameCount);
+
+  // Platforms
+  for (const p of level.platforms) {
+    ctx.fillStyle = '#3a3a3a';
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+    // Top highlight
+    ctx.fillStyle = '#4a4a4a';
+    ctx.fillRect(p.x, p.y, p.w, 3);
+  }
+
+  // Door
+  drawDoor(level.doorX, level.doorY);
+
+  // Movables
+  for (const m of level.movables) drawMovable(m);
+
+  // Hazards
+  for (const h of level.hazards) drawHazard(h, frameCount);
+
+  // Collectibles
+  for (const c of level.collectibles) {
+    if (!c.collected) drawGem(c.x, c.y, frameCount);
+  }
+
+  // Player
+  drawStickman(player.x, player.y, player.facing, player.walkTimer);
+
+  ctx.restore();
+
+  // Timer
+  if (gameState === 'playing' || gameState === 'math') {
+    hudTimer.textContent = formatTime(getElapsed());
+  }
+}
+
+// ---------- Game Loop ----------
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
